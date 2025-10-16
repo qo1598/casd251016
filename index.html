@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>구구단 산성비 게임</title>
+    <!-- CSS 코드를 <style> 태그 안에 넣습니다. -->
+    <style>
+        body {
+            font-family: sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin-top: 20px;
+            background-color: #f4f4f4;
+        }
+
+        h1 {
+            color: #333;
+        }
+
+        #game-info {
+            font-size: 18px;
+            margin-bottom: 10px;
+            width: 600px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        #game-screen {
+            width: 600px;
+            height: 500px;
+            border: 2px solid #333;
+            position: relative;
+            overflow: hidden; /* 화면 밖으로 나가는 문제는 숨김 */
+            background-color: #e0f7fa; /* 하늘색 배경 */
+        }
+
+        .problem {
+            position: absolute;
+            font-size: 24px;
+            font-weight: bold;
+            color: #0d47a1; /* 진한 파란색 글씨 */
+            background-color: #ffffff;
+            padding: 5px 10px;
+            border-radius: 5px;
+            border: 1px solid #ddd;
+        }
+
+        #answer-input {
+            margin-top: 15px;
+            width: 600px;
+            padding: 10px;
+            font-size: 18px;
+            text-align: center;
+            border: 2px solid #ccc;
+            border-radius: 5px;
+        }
+    </style>
+</head>
+<body>
+    <!-- HTML 구조는 그대로 유지합니다. -->
+    <h1>구구단 산성비</h1>
+    <div id="game-info">
+        <span>점수: <span id="score">0</span></span>
+        <span>목숨: <span id="lives">3</span></span>
+    </div>
+    <div id="game-screen"></div>
+    <input type="text" id="answer-input" placeholder="정답을 입력하고 Enter!" autofocus>
+
+    <!-- JavaScript 코드를 <script> 태그 안에 넣습니다. -->
+    <script>
+        const gameScreen = document.getElementById('game-screen');
+        const scoreDisplay = document.getElementById('score');
+        const livesDisplay = document.getElementById('lives');
+        const answerInput = document.getElementById('answer-input');
+
+        let score = 0;
+        let lives = 3;
+        let problemInterval; // 문제를 떨어뜨리는 setInterval을 제어하기 위한 변수
+        let activeProblems = []; // 화면에 있는 모든 문제를 관리하는 배열
+
+        // 1. 새 구구단 문제 생성 및 화면에 표시
+        function createProblem() {
+            if (lives <= 0) return; // 목숨이 없으면 문제 생성 중단
+
+            const num1 = Math.floor(Math.random() * 9) + 1;
+            const num2 = Math.floor(Math.random() * 9) + 1;
+            const answer = num1 * num2;
+
+            const problemElement = document.createElement('div');
+            problemElement.classList.add('problem');
+            problemElement.textContent = `${num1} x ${num2}`;
+            problemElement.style.left = `${Math.random() * 85}%`; // 좌우 위치 범위 조정
+            problemElement.style.top = '0px';
+
+            gameScreen.appendChild(problemElement);
+
+            const problemData = {
+                element: problemElement,
+                answer: answer,
+                top: 0,
+                intervalId: null // 각 문제의 이동을 제어할 ID
+            };
+
+            // 2. 문제 아래로 이동시키기
+            problemData.intervalId = setInterval(() => {
+                if (problemData.top > gameScreen.clientHeight) {
+                    clearInterval(problemData.intervalId);
+                    if (gameScreen.contains(problemElement)) {
+                        gameScreen.removeChild(problemElement);
+                    }
+                    // 배열에서 제거
+                    activeProblems = activeProblems.filter(p => p !== problemData);
+                    loseLife();
+                } else {
+                    problemData.top += 2; // 떨어지는 속도
+                    problemElement.style.top = `${problemData.top}px`;
+                }
+            }, 30); // 떨어지는 간격 (속도 조절)
+
+            activeProblems.push(problemData);
+        }
+
+        // 3. 목숨 감소 및 게임 오버 처리
+        function loseLife() {
+            if (lives > 0) {
+                lives--;
+                livesDisplay.textContent = lives;
+                if (lives <= 0) {
+                    alert('게임 오버! 최종 점수: ' + score);
+                    // 모든 문제의 움직임과 생성을 멈춤
+                    clearInterval(problemInterval);
+                    activeProblems.forEach(p => clearInterval(p.intervalId));
+                }
+            }
+        }
+
+        // 4. 정답 입력 이벤트 처리
+        answerInput.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter' && lives > 0) {
+                const userAnswer = parseInt(answerInput.value);
+                let isCorrect = false;
+
+                // 여러 문제 중 정답과 일치하는 것을 찾음
+                for (let i = 0; i < activeProblems.length; i++) {
+                    if (userAnswer === activeProblems[i].answer) {
+                        const problemData = activeProblems[i];
+                        
+                        // 정답 맞힌 문제 처리
+                        score += 10;
+                        scoreDisplay.textContent = score;
+                        clearInterval(problemData.intervalId); // 움직임 멈춤
+                        if (gameScreen.contains(problemData.element)) {
+                           gameScreen.removeChild(problemData.element);
+                        }
+                        
+                        // 배열에서 제거
+                        activeProblems.splice(i, 1);
+                        isCorrect = true;
+                        break; // 정답 하나만 처리하고 반복 중단
+                    }
+                }
+                
+                answerInput.value = ''; // 입력창 비우기
+            }
+        });
+
+        // 게임 시작 함수
+        function startGame() {
+            // 2초마다 새 문제를 생성
+            problemInterval = setInterval(createProblem, 2000);
+        }
+
+        // 게임 시작
+        startGame();
+    </script>
+</body>
+</html>
